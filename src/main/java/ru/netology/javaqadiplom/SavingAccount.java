@@ -20,10 +20,18 @@ public class SavingAccount extends Account {
      * @param rate - неотрицательное число, ставка в процентах годовых на остаток
      */
     public SavingAccount(int initialBalance, int minBalance, int maxBalance, int rate) {
+        // Баг 1: Проверяется только ставка, а нужно проверить всё
         if (rate < 0) {
-            throw new IllegalArgumentException(
-              "Накопительная ставка не может быть отрицательной, а у вас: " + rate
-            );
+            throw new IllegalArgumentException("Накопительная ставка не может быть отрицательной, а у вас: " + rate);
+        }
+        if (minBalance <0) {
+            throw new IllegalArgumentException("Минимальный баланс не может быть отрицательным");
+        }
+        if (maxBalance <= minBalance) {
+            throw new IllegalArgumentException("Максимальный баланс должен быть больше минимального");
+        }
+        if (initialBalance < minBalance || initialBalance > maxBalance) {
+            throw new IllegalArgumentException("Начальный баланс вне лимитов");
         }
         this.balance = initialBalance;
         this.minBalance = minBalance;
@@ -45,10 +53,13 @@ public class SavingAccount extends Account {
         if (amount <= 0) {
             return false;
         }
-        balance = balance - amount;
-        if (balance > minBalance) {
+        // Баг 2: В коде баланс менялся до проверки
+        // Баг 3: Условие было (balance > minBalance), а должно быть (>=), т.к. минимум включительно
+        if (balance - amount >= minBalance) {
+            balance = balance - amount;
             return true;
-        } else {
+        }
+        else {
             return false;
         }
     }
@@ -69,10 +80,13 @@ public class SavingAccount extends Account {
         if (amount <= 0) {
             return false;
         }
-        if (balance + amount < maxBalance) {
-            balance = amount;
+        // Баг 4: Условие было (< maxBalance), а должно быть (<=), т.к. максимум включительно
+        if (balance + amount <= maxBalance) {
+        // Баг 5: Было (balance = amount), что просто стирало старый баланс. Нужно прибавлять.
+            balance = balance + amount;
             return true;
-        } else {
+        }
+        else {
             return false;
         }
     }
@@ -86,7 +100,9 @@ public class SavingAccount extends Account {
      */
     @Override
     public int yearChange() {
-        return balance / 100 * rate;
+    // Баг 6: Было (balance / 100 * rate). При балансе 80 рублей и ставке 10 % выходило: 0 * 10 = 0
+    // Нужно сначала умножить, чтобы не потерять копейки при делении
+        return balance * rate / 100;
     }
 
     public int getMinBalance() {
